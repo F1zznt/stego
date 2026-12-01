@@ -34,12 +34,14 @@ def detect_type(file_path: str) -> str:
 
 def audio_lsb_extract(file_path: str) -> str:
     with wave.open(file_path, "rb") as wav:
+        # открываем файл, делим на фреймы
         width = wav.getsampwidth()
         frames = wav.readframes(wav.getnframes())
 
     if width not in (1, 2, 3, 4):
-        raise ValueError("глубина не поддерживается")
+        return "глубина не поддерживается"
 
+    # достаём младшкий бит из сэмпла
     bits = []
     for i in range(0, len(frames), width):
         sample = frames[i:i + width]
@@ -48,6 +50,7 @@ def audio_lsb_extract(file_path: str) -> str:
         bit = sample[0] & 1
         bits.append(bit)
 
+    # собираем биты в байты
     result = bytearray()
     for i in range(0, len(bits) - 7, 8):
         byte_bits = bits[i:i + 8]
@@ -55,9 +58,11 @@ def audio_lsb_extract(file_path: str) -> str:
         if byte == 0:
             break
         result.append(byte)
+        # превращаем байты в слова
     return result.decode("utf-8", errors="replace")
 
 def destego(algo: str, file_path: str, ext: str, seed: int = 42) -> str:
+    # преобразуем строчку с выбранным алгоритмом в нужный вид
     algorithms = {
         "LSB": "lsb",
         "LSBE": "lsb_edge",
