@@ -3,6 +3,7 @@ from PySide6.QtWidgets import QComboBox
 from pathlib import Path
 from imagestego import lsb_extract_message
 from imagestego.stego_tools import run_stego_batch
+import wave
 
 def get_data(algoBox: QComboBox) -> str:
     algo = algoBox.currentText()
@@ -26,7 +27,33 @@ def detect_type(file_path: str) -> str:
 
     return "Расширение файла не поддерживается, мы работаем только с png, bmp, tiff, wav"
 
-def destego(algo: str, file_path: str, ext: str) -> str:
+
+def audio_lsb_extract(file_path: str) -> str:
+    with wave.open(file_path, "rb") as wav:
+        width = wav.getsampwidth()
+        frames = wav.readframes(wav.getnframes())
+
+    if width not in (1, 2, 3, 4):
+        raise ValueError("глубина не поддерживается")
+
+    bits = []
+    for i in range(0, len(frames), width):
+        sample = frames[i:i + width]
+        if len(sample) != width:
+            break
+        bit = sample[0] & 1
+        bits.append(bit)
+
+    result = bytearray()
+    for i in range(0, len(bits) - 7, 8):
+        byte_bits = bits[i:i + 8]
+        byte = int("".join(map(str, byte_bits)), 2)
+        if byte == 0:
+            break
+        result.append(byte)
+    return result.decode("utf-8", errors="replace")
+
+def destego(algo: str, file_path: str, ext: str, seed: int = 42) -> str:
     algorithms = {
         "LSB": "lsb",
         "LSBE": "lsb_edge",
@@ -37,6 +64,7 @@ def destego(algo: str, file_path: str, ext: str) -> str:
         "ALSB": "audio_lsb"
     }
 
+    # Исключения и ошибки
     if not Path(file_path).is_file():
         return "Файл не загружен"
 
@@ -46,24 +74,27 @@ def destego(algo: str, file_path: str, ext: str) -> str:
     if ext == "WAV" and algo != "ALSB":
         return f"{algo} предназначен для изображений"
 
-    if algo == "LSB":
+    # Дестега
+    if algo == "LSB" and ext == "IMG":
         result = lsb_extract_message(file_path)
         return result["message"]
 
+    if algo == "ALSB" and ext == "WAV":
+        try:
+            return audio_lsb_extract(file_path)
+
+        except Exception as e:
+            return f"Ошибка извлечения аудио: {e}"
+
     name = Path(file_path).name
     if ext == "IMG":
-        rows = run_stego_batch(
-            [{
-                "name": name,
-                "path": file_path
-            }],
+        rows = run_stego_batch([{"name": name, "path": file_path}],
             "./output",
             method=algorithms[algo],
             operation="extract",
-            settings={"seed": 42}
+            settings={"seed": seed}
         )
 
         if not rows:
             return "Нет текста"
-
         return str(rows[0])
