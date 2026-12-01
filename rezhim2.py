@@ -4,6 +4,7 @@ from pathlib import Path
 from imagestego import lsb_extract_message
 from imagestego.stego_tools import run_stego_batch
 import wave
+import ast
 
 def get_data(algoBox: QComboBox) -> str:
     algo = algoBox.currentText()
@@ -22,10 +23,13 @@ def detect_type(file_path: str) -> str:
     elif header.startswith((b"II*\x00", b"MM\x00*")):
         return "IMG"
 
+    elif header.startswith(b"\xFF\xD8\xFF"):
+        return "IMG"
+
     elif header.startswith(b"RIFF") and header[8:12] == b"WAVE":
         return "WAV"
 
-    return "Расширение файла не поддерживается, мы работаем только с png, bmp, tiff, wav"
+    return "Расширение файла не поддерживается, мы работаем только с png, bmp, tiff, jpg, jpeg, wav"
 
 
 def audio_lsb_extract(file_path: str) -> str:
@@ -88,13 +92,16 @@ def destego(algo: str, file_path: str, ext: str, seed: int = 42) -> str:
 
     name = Path(file_path).name
     if ext == "IMG":
-        rows = run_stego_batch([{"name": name, "path": file_path}],
+        row = run_stego_batch([{"name": name, "path": file_path}],
             "./output",
             method=algorithms[algo],
             operation="extract",
             settings={"seed": seed}
         )
 
-        if not rows:
+        if not row:
             return "Нет текста"
-        return str(rows[0])
+        try:
+            return ast.literal_eval(str(row[0]))["message"]
+        except Exception as e:
+            return "Неверный алгоритм"
