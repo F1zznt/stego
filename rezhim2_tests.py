@@ -1,12 +1,36 @@
-from stego.rezhim2 import *
+import unittest
+from stego.rezhim2 import detect_type, destego
 
-# print(detect_type("stego_image.png")) # тест функции пройден
-# print(detect_type("sample-3s.wav")) # тест функции пройден
-# print(destego("LSB", "stego_1796129150841_stego.png", "IMG")) # тест лсб пройден
-# print(destego("LSBE", "output\\stego-uq3deco6.png", "IMG")) # тест лсбе пройден
-# print(destego("DCT", "output\\stego-_fo95fim.png", "IMG")) # тест dct пройден
-# print(destego("DWT", "output\\stego-xt6_x6b_.png", "IMG")) # тест dwt пройден
-# print(destego("PVD", "output\\stego-qjbc0ts8.png", "IMG")) # тест pvd пройден
-# print(destego("SS", "output\\stego-72nn6q6n.png", "IMG")) # тест SS пройден
-# print(destego("SS", "output\\stego-72nn6q6n.png", "IMG")) # тест SS пройден
-# print(destego("ALSB", "output\\sample-3s_alsb_stego.wav", "WAV")) # тест ALSB пройден
+
+class StegoTest(unittest.TestCase):
+
+    def test_detect_type_png(self):
+        self.assertEqual(detect_type("stego_image.png"), "IMG")
+
+    def test_detect_type_wav(self):
+        self.assertEqual(detect_type("sample-3s.wav"), "WAV")
+
+    def test_lsb(self):
+        self.assertEqual(destego("LSB", "stego_1796129150841_stego.png", "IMG"))
+
+    def test_lsbe(self):
+        self.assertEqual(destego("LSBE", "output\\stego-uq3deco6.png", "IMG"), "тест пройден")
+
+    def test_dct(self):
+        self.assertEqual(destego("DCT", "output\\stego-_fo95fim.png", "IMG"), "тест пройден")
+
+    def test_dwt(self):
+        self.assertEqual(destego("DWT", "output\\stego-xt6_x6b_.png", "IMG"), "тест пройден")
+
+    def test_pvd(self):
+        self.assertEqual(destego("PVD", "output\\stego-qjbc0ts8.png", "IMG"), "тест пройден")
+
+    def test_ss(self):
+        self.assertEqual(destego("SS", "output\\stego-72nn6q6n.png", "IMG"), "тест пройден")
+
+    def test_alsb(self):
+        self.assertEqual(destego("ALSB", "output\\sample-3s_alsb_stego.wav", "WAV"), "тест пройден")
+
+
+if __name__ == "__main__":
+    unittest.main()
