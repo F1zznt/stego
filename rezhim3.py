@@ -90,3 +90,24 @@ def _extract_image(method: str, file_path: str, out_dir: str, seed, password, ec
         return None
 
     return result["message"]
+
+def _extract_audio(file_path: str, seed, password, ecc) -> Optional[str]:
+    parameters = inspect.signature(audio_lsb_extract_message).parameters
+    kwargs = {}
+
+    if password is not None and "password" in parameters:
+        kwargs["password"] = password
+
+    if seed is not None and "seed" in parameters:
+        kwargs["seed"] = seed
+
+    if ecc is not None and "ecc_nsym" in parameters:
+        kwargs["ecc_nsym"] = ecc
+
+    result = audio_lsb_extract_message(file_path, **kwargs)
+
+    if isinstance(result, dict):
+        result = result.get("message")
+
+    return result
+
