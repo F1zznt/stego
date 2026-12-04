@@ -46,3 +46,47 @@ def attack_bruteforce_params(extract: Callable, seeds: list, passwords: list, ec
                 break
 
     return results
+
+def _extract_image(method: str, file_path: str, out_dir: str, seed, password, ecc) -> Optional[str]:
+    if method == "lsb":
+        parameters = inspect.signature(lsb_extract_message).parameters
+        kwargs = {}
+
+        if password is not None and "password" in parameters:
+            kwargs["password"] = password
+
+        if seed is not None and "seed" in parameters:
+            kwargs["seed"] = seed
+
+        if ecc is not None and "ecc_nsym" in parameters:
+            kwargs["ecc_nsym"] = ecc
+
+        return lsb_extract_message(file_path, **kwargs)["message"]
+
+    settings = {"seed": seed}
+
+    if ecc is not None:
+        settings["ecc_nsym"] = ecc
+
+    rows = run_stego_batch(
+        [{"name": Path(file_path).name, "path": file_path}],
+        out_dir,
+        method=method,
+        operation="extract",
+        settings=settings,
+        password=password
+    )
+
+    if not rows:
+        return None
+
+    result = rows[0]
+
+    if isinstance(result, str):
+        import ast
+        result = ast.literal_eval(result)
+
+    if not result.get("ok", True) or "message" not in result:
+        return None
+
+    return result["message"]
