@@ -164,11 +164,14 @@ def extract_image(file_path: str, algo: str, image_format: str, seed: int) -> st
     return extract_message(row[0])
 
 
-def destego(algoBox: QComboBox, file_path: str, ext: str, seed: int = 42) -> str:
+def destego(algoBox: str | QComboBox, file_path: str, ext: str, seed: int = 42) -> str:
     """Извлекает сообщение из изображения или аудио."""
     try:
         path = check_file(file_path)
-        algo = algoBox.currentText()
+        if isinstance(algoBox, QComboBox):
+            algo = algoBox.currentText()
+        else:
+            algo = algoBox
         img_type = ""
         if ext == "IMG":
             img_type = detect_image_format(str(path))
