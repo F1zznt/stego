@@ -172,6 +172,7 @@ def destego(algoBox: str | QComboBox, file_path: str, ext: str, seed: int = 42) 
             algo = algoBox.currentText()
         else:
             algo = algoBox
+
         img_type = ""
         if ext == "IMG":
             img_type = detect_image_format(str(path))
