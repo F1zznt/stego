@@ -111,3 +111,25 @@ def _extract_audio(file_path: str, seed, password, ecc) -> Optional[str]:
 
     return result
 
+def attack_try_methods(file_path: str, kind: str, seeds: list, passwords: list, eccs: list) -> list:
+    found = []
+
+    if kind == "IMG":
+        with tempfile.TemporaryDirectory() as out_dir:
+            for key, method in IMAGE_METHODS.items():
+                extract = lambda s, p, e, m=method: _extract_image(m, file_path, out_dir, s, p, e)
+
+                for item in attack_bruteforce_params(extract, seeds, passwords, eccs):
+                    item["method"] = key
+                    found.append(item)
+
+    elif kind == "WAV":
+        for key in AUDIO_METHODS:
+            extract = lambda s, p, e: _extract_audio(file_path, s, p, e)
+
+            for item in attack_bruteforce_params(extract, seeds, passwords, eccs):
+                item["method"] = key
+                found.append(item)
+
+    return found
+
