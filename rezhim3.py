@@ -133,3 +133,66 @@ def attack_try_methods(file_path: str, kind: str, seeds: list, passwords: list, 
 
     return found
 
+def attack_run(file_path: str, seeds_text: str = "", passwords_text: str = "", ecc_text: str = "") -> str:
+    if not file_path or not Path(file_path).is_file():
+        return "Файл не загружен"
+
+    def split(text, separators):
+        for separator in separators:
+            text = text.replace(separator, "\x00")
+
+        return [part.strip() for part in text.split("\x00") if part.strip()]
+
+    seeds = list(DEFAULT_SEEDS)
+
+    for part in split(seeds_text, ", "):
+        try:
+            number = int(part)
+        except ValueError:
+            continue
+
+        if number not in seeds:
+            seeds.append(number)
+
+    passwords = [None] + split(passwords_text, ",\n")
+
+    eccs = list(DEFAULT_ECC)
+
+    for part in split(ecc_text, ", "):
+        try:
+            number = int(part)
+        except ValueError:
+            continue
+
+        if 0 <= number <= 254 and number not in eccs:
+            eccs.append(number)
+
+    with open(file_path, "rb") as file:
+        header = file.read(12)
+
+    if header.startswith(b"\x89PNG\r\n\x1A\n") or header.startswith(b"BM") \
+            or header.startswith((b"II*\x00", b"MM\x00*")) or header.startswith(b"\xFF\xD8\xFF"):
+        kind = "IMG"
+
+    elif header.startswith(b"RIFF") and header[8:12] == b"WAVE":
+        kind = "WAV"
+
+    else:
+        return "Расширение файла не поддерживается, мы работаем только с png, bmp, tiff, jpg, jpeg, wav"
+
+    found = attack_try_methods(file_path, kind, seeds, passwords, eccs)
+
+    if not found:
+        return "Скрытое сообщение не найдено (файл чистый или неизвестны пароль/seed/параметры)"
+
+    lines = []
+
+    for item in found:
+        password_info = f", пароль: {item['password']}" if item["password"] is not None else ""
+        ecc_info = f", ecc: {item['ecc']}" if item["ecc"] is not None else ""
+
+        lines.append(
+            f"[{item['method']}] seed: {item['seed']}{password_info}{ecc_info}\n{item['text']}"
+        )
+
+    return "\n\n".join(lines)
