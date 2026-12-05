@@ -1,7 +1,6 @@
 """Реализация режима 2: на вход подаётся файл, на выходе получается текст."""
 from PySide6.QtWidgets import QComboBox
 from pathlib import Path
-from imagestego import lsb_extract_message
 from imagestego.stego_tools import run_stego_batch
 import wave
 import ast
@@ -135,22 +134,11 @@ def check_algorithm(algo: str, ext: str, image_format: str = ""):
     elif ext == "IMG":
         if algo == "ALSB":
             raise ValueError("ALSB предназначен только для WAV")
-        if algo == "LSB" and image_format != "JPEG":
-            raise ValueError("LSB предназначен только для JPG/JPEG")
-        if algo != "LSB" and image_format not in ("PNG", "BMP", "TIFF"):
-            raise ValueError("Формат не поддерживается этим алгоритмом")
-        if algo not in ALGORITHMS:
-            raise ValueError("Неизвестный алгоритм")
     else:
         raise ValueError("Неизвестный тип файла")
 
 
-def extract_image(file_path: str, algo: str, image_format: str, seed: int) -> str:
-    """Извлекает сообщение из изображения."""
-    if algo == "LSB":
-        result = lsb_extract_message(file_path)
-        return extract_message(result)
-
+def extract_image(file_path: str, algo: str, seed: int = 42) -> str:
     name = Path(file_path).name
     row = run_stego_batch(
         [{"name": name, "path": file_path}],
@@ -159,15 +147,16 @@ def extract_image(file_path: str, algo: str, image_format: str, seed: int) -> st
         operation="extract",
         settings={"seed": seed}
     )
+
     if not row:
         raise ValueError("Текст не найден")
     return extract_message(row[0])
-
 
 def destego(algoBox: str | QComboBox, file_path: str, ext: str, seed: int = 42) -> str:
     """Извлекает сообщение из изображения или аудио."""
     try:
         path = check_file(file_path)
+
         if isinstance(algoBox, QComboBox):
             algo = algoBox.currentText()
         else:
@@ -181,6 +170,7 @@ def destego(algoBox: str | QComboBox, file_path: str, ext: str, seed: int = 42) 
 
         if ext == "WAV":
             return audio_lsb_extract(str(path))
-        return extract_image(str(path), algo, img_type, seed)
-    except Exception:
+        return extract_image(str(path), algo, seed)
+    except Exception as e:
+        print(e)
         return ERROR_MESSAGE
