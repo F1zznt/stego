@@ -15,6 +15,8 @@ ALGORITHMS = {
     "ALSB": "audio_lsb"
 }
 
+OUTPUT_DIR = Path("./output")
+
 def get_data(algoBox: str | QComboBox, textBox: str | QLineEdit) -> tuple:
     """Берёт алгоритм и текст из Qt-виджетов (или принимает готовые строки)."""
     algo = algoBox.currentText() if isinstance(algoBox, QComboBox) else algoBox
@@ -93,3 +95,60 @@ def unique_path(folder: Path, stem: str, suffix: str) -> Path:
         path = folder / f"{stem}_stego_{number}{suffix}"
         number += 1
     return path
+
+def stego(algoBox: str | QComboBox, file_path: str, ext: str,
+          textBox: str | QLineEdit, seed: int = 42) -> str:
+    """Принимает алгоритм и текст из Qt (или строки), возвращает путь к готовому файлу."""
+    algo, text = get_data(algoBox, textBox)
+
+    if not Path(file_path).is_file():
+        return "Файл не загружен"
+
+    if ext not in ("IMG", "WAV"):
+        return ext
+
+    if ext == "IMG" and algo == "ALSB":
+        return "ALSB предназначен для WAV"
+
+    if ext == "WAV" and algo != "ALSB":
+        return f"{algo} предназначен для изображений"
+
+    text = text.strip()
+    if not text:
+        return "Введите текст"
+
+    name = Path(file_path).name
+    stem = Path(file_path).stem
+
+    # Встраивание в аудио
+    if algo == "ALSB" and ext == "WAV":
+        try:
+            result = str(unique_path(OUTPUT_DIR, stem, ".wav"))
+            audio_lsb_embed(file_path, text, result)
+            return result
+        except Exception as e:
+            return f"Ошибка встраивания аудио: {e}"
+
+    # Встраивание остальными алгоритмами
+    try:
+        rows = run_stego_batch(
+            [{"name": name, "path": file_path}],
+            str(OUTPUT_DIR),
+            method=ALGORITHMS[algo],
+            operation="embed",
+            message=text,
+            settings={"seed": seed}
+        )
+        if not rows:
+            return "Не удалось встроить текст"
+
+        info = rows[0] if isinstance(rows[0], dict) else {}
+        result = info.get("output_path")
+
+        if not result:
+            return "Не удалось получить путь к готовому файлу"
+
+        return str(result)
+
+    except Exception as e:
+        return f"Ошибка встраивания: {e}"
