@@ -43,6 +43,12 @@ def detect_type(file_path: str) -> str:
         return "WAV"
     return "Формат файла не поддерживается"
 
+def audio_capacity(file_path: str) -> int:
+    """Сколько байт текста (UTF-8) помещается в WAV-файл."""
+    with wave.open(file_path, "rb") as wav:
+        sample_count = wav.getnframes() * wav.getnchannels()
+    return max(sample_count // 8 - 1, 0)
+
 def audio_lsb_embed(
     input_path: str,
     message: str,
@@ -60,6 +66,7 @@ def audio_lsb_embed(
     if sample_width not in (1, 2, 3, 4):
         raise ValueError("Неподдерживаемая разрядность аудио")
 
+    limit = audio_capacity(input_path)
     payload = message.encode("utf-8") + b"\x00"
     bits = [
         (byte >> shift) & 1
@@ -67,10 +74,8 @@ def audio_lsb_embed(
         for shift in range(7, -1, -1)
     ]
 
-    sample_count = len(frames) // sample_width
-
-    if len(bits) > sample_count:
-        raise ValueError("Текст слишком длинный для этого аудиофайла")
+    if len(payload) - 1 > limit:
+        raise ValueError(f"Текст слишком длинный для этого аудиофайла, максимум {limit} байт")
 
     for i, bit in enumerate(bits):
         byte_index = i * sample_width
