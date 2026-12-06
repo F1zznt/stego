@@ -84,3 +84,12 @@ def audio_lsb_embed(
     with wave.open(output_path, "wb") as wav_out:
         wav_out.setparams(params)
         wav_out.writeframes(frames)
+
+def unique_path(folder: Path, stem: str, suffix: str) -> Path:
+    """Подбирает свободное имя файла, чтобы не затирать прошлые результаты."""
+    path = folder / f"{stem}_stego{suffix}"
+    number = 1
+    while path.exists():
+        path = folder / f"{stem}_stego_{number}{suffix}"
+        number += 1
+    return path
