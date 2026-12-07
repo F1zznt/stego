@@ -4,6 +4,7 @@ from PySide6.QtWidgets import QComboBox, QLineEdit
 from imagestego import lsb_embed_message
 from imagestego.stego_tools import run_stego_batch
 import wave
+import os
 
 ALGORITHMS = {
     "LSB": "lsb",
@@ -28,6 +29,17 @@ def get_data(algoBox: str | QComboBox, textBox: str | QLineEdit) -> tuple:
     else:
         text = textBox.text()
     return algo, text
+
+def check_file(file_path: str) -> str:
+    """Проверяет файл перед встраиванием. Возвращает текст ошибки или пустую строку."""
+    path = Path(file_path)
+    if not path.is_file():
+        return "Файл не загружен"
+    if path.stat().st_size == 0:
+        return "Файл пустой"
+    if not os.access(path, os.R_OK):
+        return "Нет доступа к файлу"
+    return ""
 
 def detect_type(file_path: str) -> str:
     """Определяет тип файла: изображение или WAV."""
@@ -101,8 +113,9 @@ def stego(algoBox: str | QComboBox, file_path: str, ext: str,
     """Принимает алгоритм и текст из Qt (или строки), возвращает путь к готовому файлу."""
     algo, text = get_data(algoBox, textBox)
 
-    if not Path(file_path).is_file():
-        return "Файл не загружен"
+    error = check_file(file_path)
+    if error:
+        return error
 
     if ext not in ("IMG", "WAV"):
         return ext
