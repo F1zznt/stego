@@ -18,7 +18,19 @@ ALGORITHMS = {
 
 
 def check_file(file_path: str) -> Path:
-    """Проверяет существование, размер и доступность файла."""
+    """Проверяет существование, размер и доступность файла.
+
+    Args:
+        file_path (str): Путь к проверяемому файлу.
+
+    Returns:
+        Path: Объект Path, указывающий на проверенный файл.
+
+    Raises:
+        FileNotFoundError: Если файл не существует или не является файлом.
+        ValueError: Если файл пустой.
+        OSError: Если файл невозможно открыть или прочитать.
+    """
     path = Path(file_path)
     if not path.is_file():
         raise FileNotFoundError("Файл не найден")
@@ -30,7 +42,19 @@ def check_file(file_path: str) -> Path:
 
 
 def detect_type(file_path: str) -> str:
-    """Определяет тип файла по его мэджик байтам."""
+    """Определяет категорию файла по его сигнатуре (магическим байтам).
+
+    Args:
+        file_path (str): Путь к проверяемому файлу.
+
+    Returns:
+        str: Тип файла: IMG для изображений или WAV для аудиофайлов.
+
+    Raises:
+        FileNotFoundError: Если файл не существует.
+        ValueError: Если файл пустой или имеет неподдерживаемый формат.
+        OSError: Если файл невозможно прочитать.
+    """
     path = check_file(file_path)
     with open(path, "rb") as file:
         header = file.read(12)
@@ -48,25 +72,24 @@ def detect_type(file_path: str) -> str:
     raise ValueError("Неподдерживаемый формат файла")
 
 
-def detect_image_format(file_path: str) -> str:
-    """Определяет конкретный формат изображения."""
-    path = check_file(file_path)
-    with open(path, "rb") as file:
-        header = file.read(12)
-
-    if header.startswith(b"\x89PNG\r\n\x1A\n"):
-        return "PNG"
-    elif header.startswith(b"BM"):
-        return "BMP"
-    elif header.startswith((b"II*\x00", b"MM\x00*")):
-        return "TIFF"
-    elif header.startswith(b"\xFF\xD8\xFF"):
-        return "JPEG"
-    raise ValueError("Формат изображения не поддерживается")
-
-
 def extract_message(result) -> str:
-    """Проверяет результат извлечения и получает сообщение."""
+    """Извлекает текстовое сообщение из результата работы алгоритма.
+
+    Если результат представлен строкой, преобразует его в словарь
+    с помощью ast.literal_eval().
+
+    Args:
+        result: Результат работы алгоритма извлечения. Может быть
+            словарём или строковым представлением словаря.
+
+    Returns:
+        str: Извлечённое текстовое сообщение.
+
+    Raises:
+        ValueError: Если результат имеет некорректный формат,
+            сообщение отсутствует или является пустым.
+        SyntaxError: Если строка содержит некорректное выражение.
+    """
     if isinstance(result, str):
         result = ast.literal_eval(result)
     if not isinstance(result, dict):
@@ -81,7 +104,21 @@ def extract_message(result) -> str:
 
 
 def get_audio_bits(frames: bytes, width: int) -> list:
-    """Получает младшие биты сэмплов."""
+    """Получает младшие биты аудиосэмплов WAV-файла.
+
+    Для каждого сэмпла извлекается младший бит первого байта.
+    Неполный последний сэмпл пропускается.
+
+    Args:
+        frames (bytes): Байтовая последовательность аудиоданных.
+        width (int): Размер одного аудиосэмпла в байтах.
+
+    Returns:
+        list: Список извлечённых битов (0 и 1).
+
+    Raises:
+        ValueError: Если ширина сэмпла равна нулю.
+    """
     bits = []
     for i in range(0, len(frames), width):
         sample = frames[i:i + width]
@@ -94,7 +131,21 @@ def get_audio_bits(frames: bytes, width: int) -> list:
 
 
 def bits_to_bytes(bits: list) -> bytes:
-    """Собирает последовательность битов в байты."""
+    """Преобразует последовательность битов в байтовую строку.
+
+    Каждые восемь бит объединяются в один байт.
+    Нулевой байт используется как признак окончания сообщения
+    и не включается в возвращаемый результат.
+
+    Args:
+        bits (list): Последовательность битов для преобразования.
+
+    Returns:
+        bytes: Полученная последовательность байтов без завершающего нуля.
+
+    Raises:
+        ValueError: Если завершающий нулевой байт не найден.
+    """
     result = bytearray()
     nullbait = False
     for i in range(0, len(bits) - 7, 8):
@@ -111,7 +162,24 @@ def bits_to_bytes(bits: list) -> bytes:
 
 
 def audio_lsb_extract(file_path: str) -> str:
-    """Извлекает сообщение из WAV методом LSB."""
+    """Извлекает текстовое сообщение из WAV-файла методом LSB.
+
+    Считывает аудиоданные, извлекает младшие биты сэмплов,
+    преобразует их в байты и декодирует результат в UTF-8.
+
+    Args:
+        file_path (str): Путь к WAV-файлу.
+
+    Returns:
+        str: Извлечённое текстовое сообщение.
+
+    Raises:
+        ValueError: Если глубина аудио не поддерживается,
+            отсутствуют аудиоданные или завершающий байт сообщения.
+        wave.Error: Если WAV-файл имеет некорректную структуру.
+        UnicodeDecodeError: Если сообщение невозможно декодировать в UTF-8.
+        OSError: Если файл невозможно открыть.
+    """
     with wave.open(file_path, "rb") as wav:
         width = wav.getsampwidth()
         frames = wav.readframes(wav.getnframes())
@@ -126,8 +194,23 @@ def audio_lsb_extract(file_path: str) -> str:
     return result.decode("utf-8", errors="strict")
 
 
-def check_algorithm(algo: str, ext: str, image_format: str = ""):
-    """Проверка алгоритма на тип файла"""
+def check_algorithm(algo: str, ext: str):
+    """Проверяет совместимость алгоритма с типом входного файла.
+
+    Для изображений разрешены алгоритмы из словаря ALGORITHMS.
+    Для WAV-файлов разрешён только алгоритм ALSB.
+
+    Args:
+        algo (str): Название используемого алгоритма.
+        ext (str): Категория входного файла (IMG или WAV).
+
+    Returns:
+        None: Функция ничего не возвращает.
+
+    Raises:
+        ValueError: Если алгоритм несовместим с типом файла,
+            алгоритм неизвестен или тип файла не поддерживается.
+    """
     if ext == "WAV":
         if algo != "ALSB":
             raise ValueError("Для WAV предназначен только ALSB")
@@ -139,6 +222,26 @@ def check_algorithm(algo: str, ext: str, image_format: str = ""):
 
 
 def extract_image(file_path: str, algo: str, seed: int = 42) -> str:
+    """Извлекает скрытое сообщение из изображения.
+
+    Передаёт изображение библиотеке imagestego для выполнения
+    операции извлечения с использованием выбранного алгоритма.
+
+    Args:
+        file_path (str): Путь к изображению.
+        algo (str): Название алгоритма извлечения.
+        seed (int, optional): Начальное значение генератора
+            случайных чисел. По умолчанию 42.
+
+    Returns:
+        str: Извлечённое текстовое сообщение.
+
+    Raises:
+        KeyError: Если алгоритм отсутствует в словаре ALGORITHMS.
+        ValueError: Если сообщение не найдено или результат некорректен.
+        Exception: Если библиотека imagestego завершает операцию
+            с ошибкой.
+    """
     name = Path(file_path).name
     row = run_stego_batch(
         [{"name": name, "path": file_path}],
@@ -153,21 +256,35 @@ def extract_image(file_path: str, algo: str, seed: int = 42) -> str:
     return extract_message(row[0])
 
 def destego(algoBox: str | QComboBox, file_path: str, ext: str, seed: int = 42) -> str:
-    """Извлекает сообщение из изображения или аудио."""
+    """Извлекает скрытое сообщение из изображения или WAV-файла.
+
+    Получает выбранный алгоритм, проверяет входной файл
+    и совместимость алгоритма с его типом. Для WAV использует
+    извлечение методом LSB, для изображений — библиотеку imagestego.
+
+    Args:
+        algoBox (str | QComboBox): Название алгоритма или элемент
+            интерфейса QComboBox, содержащий его название.
+        file_path (str): Путь к входному файлу.
+        ext (str): Тип входного файла (IMG или WAV).
+        seed (int, optional): Начальное значение генератора
+            случайных чисел. По умолчанию 42.
+
+    Returns:
+        str: Извлечённое сообщение или ERROR_MESSAGE при ошибке.
+
+    Raises:
+        Исключения внутренних функций перехватываются внутри
+        функции и не передаются вызывающему коду.
+    """
     try:
         path = check_file(file_path)
-
         if isinstance(algoBox, QComboBox):
             algo = algoBox.currentText()
         else:
             algo = algoBox
 
-        img_type = ""
-        if ext == "IMG":
-            img_type = detect_image_format(str(path))
-
-        check_algorithm(algo, ext, img_type)
-
+        check_algorithm(algo, ext)
         if ext == "WAV":
             return audio_lsb_extract(str(path))
         return extract_image(str(path), algo, seed)
