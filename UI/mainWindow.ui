@@ -62,7 +62,7 @@
      </rect>
     </property>
     <property name="styleSheet">
-     <string notr="true">background-color: #e4e4e4;</string>
+     <string notr="true">background-color: #e4e4e4; color: #000000; placeholder-text-color: #666666;</string>
     </property>
     <property name="placeholderText">
      <string>Введите текст</string>
@@ -81,7 +81,7 @@
      <string>Выбор алгоритма</string>
     </property>
     <property name="styleSheet">
-     <string notr="true">QComboBox { background-color: #e4e4e4; padding-left: 6px; }</string>
+     <string notr="true">QComboBox { background-color: #e4e4e4; padding-left: 6px; color: #000000; } QComboBox QAbstractItemView { background-color: #e4e4e4; color: #000000; selection-background-color: #b0b0b0; selection-color: #000000; }</string>
     </property>
     <item>
      <property name="text">
