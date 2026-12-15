@@ -19,7 +19,13 @@ ALGORITHMS = {
 OUTPUT_DIR = Path("./output")
 
 def get_data(algoBox: str | QComboBox, textBox: str | QLineEdit) -> tuple:
-    """Берёт алгоритм и текст из Qt-виджетов (или принимает готовые строки)."""
+    """
+    Args:
+        algoBox (str | QComboBox): название алгоритма
+        textBox (str | QLineEdit): введенный текст
+    Returns:
+        tuple[str, str]: кортеж из названия алгоритма и текста.
+    """
     algo = algoBox.currentText() if isinstance(algoBox, QComboBox) else algoBox
 
     if isinstance(textBox, str):
@@ -31,7 +37,15 @@ def get_data(algoBox: str | QComboBox, textBox: str | QLineEdit) -> tuple:
     return algo, text
 
 def check_file(file_path: str) -> str:
-    """Проверяет файл перед встраиванием. Возвращает текст ошибки или пустую строку."""
+    """
+    Args:
+        file_path (str): путь к проверяемому файлу.
+    Returns:
+        str: сообщение об ошибке, если файл не прошёл проверку,
+            или пустая строка, если файл доступен для чтения.
+    Raises:
+        OSError: ошибка при обращении к файлу или получении его свойств.
+    """
     path = Path(file_path)
     if not path.is_file():
         return "Файл не загружен"
@@ -42,7 +56,15 @@ def check_file(file_path: str) -> str:
     return ""
 
 def detect_type(file_path: str) -> str:
-    """Определяет тип файла: изображение или WAV."""
+    """
+    Args:
+        file_path (str): путь к файлу, тип которого необходимо определить.
+    Returns:
+        str: тип файла ("IMG" для изображения, "WAV" для аудио)
+            или сообщение о неподдерживаемом формате.
+    Raises:
+        OSError: ошибка при открытии или чтении файла.
+    """
     with open(file_path, 'rb') as file:
         header = file.read(12)
     if header.startswith(b"\x89PNG\r\n\x1A\n"):
@@ -58,7 +80,17 @@ def detect_type(file_path: str) -> str:
     return "Формат файла не поддерживается"
 
 def audio_capacity(file_path: str) -> int:
-    """Сколько байт текста (UTF-8) помещается в WAV-файл."""
+    """
+    Args:
+        file_path (str): путь к WAV-файлу.
+    Returns:
+        int: максимальное количество байт текста UTF-8,
+            которое можно встроить в аудиофайл без учёта
+            завершающего нулевого байта.
+    Raises:
+        wave.Error: файл не является корректным WAV-файлом.
+        OSError: ошибка при открытии или чтении файла.
+    """
     with wave.open(file_path, "rb") as wav:
         sample_count = wav.getnframes() * wav.getnchannels()
     return max(sample_count // 8 - 1, 0)
@@ -68,7 +100,20 @@ def audio_lsb_embed(
     message: str,
     output_path: str
 ) -> None:
-    """Встраивает текст в WAV-файл методом LSB."""
+    """
+    Args:
+        input_path (str): путь к исходному WAV-файлу.
+        message (str): текст, который необходимо встроить.
+        output_path (str): путь для сохранения WAV-файла со скрытым текстом.
+    Returns:
+        None: функция сохраняет результат в указанный файл.
+    Raises:
+        ValueError: WAV-файл использует неподдерживаемое сжатие,
+            неподдерживаемую разрядность или текст превышает
+            доступную вместимость аудиофайла.
+        wave.Error: ошибка при чтении или обработке WAV-файла.
+        OSError: ошибка при открытии или сохранении файла.
+    """
     with wave.open(input_path, "rb") as wav:
         params = wav.getparams()
         sample_width = wav.getsampwidth()
@@ -100,7 +145,18 @@ def audio_lsb_embed(
         wav_out.writeframes(frames)
 
 def unique_path(folder: Path, stem: str, suffix: str) -> Path:
-    """Подбирает свободное имя файла, чтобы не затирать прошлые результаты."""
+    """
+    Args:
+        folder (Path): папка для сохранения результата.
+        stem (str): исходное имя файла без расширения.
+        suffix (str): расширение выходного файла.
+    Returns:
+        Path: свободный путь для нового файла. Если файл
+            с исходным именем уже существует, подбирается
+            имя с числовым индексом.
+    Raises:
+        OSError: ошибка при проверке существования файлов.
+    """
     path = folder / f"{stem}_stego{suffix}"
     number = 1
     while path.exists():
@@ -110,7 +166,18 @@ def unique_path(folder: Path, stem: str, suffix: str) -> Path:
 
 def stego(algoBox: str | QComboBox, file_path: str, ext: str,
           textBox: str | QLineEdit, seed: int = 42) -> str:
-    """Принимает алгоритм и текст из Qt (или строки), возвращает путь к готовому файлу."""
+    """
+    Args:
+        algoBox (str | QComboBox): название алгоритма
+        file_path (str): путь к исходному изображению или WAV-файлу.
+        ext (str): тип исходного файла ("IMG" или "WAV").
+        textBox (str | QLineEdit): введенный текст
+        seed (int): начальное значение генератора случайных чисел
+            для алгоритмов, использующих seed. По умолчанию 42.
+    Returns:
+        str: путь к файлу со встроенным текстом или сообщение
+            об ошибке, если встраивание не удалось.
+    """
     algo, text = get_data(algoBox, textBox)
 
     error = check_file(file_path)
