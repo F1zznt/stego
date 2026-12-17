@@ -72,6 +72,23 @@ def detect_type(file_path: str) -> str:
     raise ValueError("Неподдерживаемый формат файла")
 
 
+def detect_image_format(path) -> str:
+    """Определяет по расширению является ли картинка жпегом.
+
+    Проверяет расширение файла и возвращает его
+
+    Args:
+        path: Путь к файлу. Может быть строкой или объектом pathlib.Path.
+
+    Returns:
+        str: Строка 'jpeg', если расширение файла соответствует формату JPEG.
+    """
+    ext = Path(path).suffix.lower()
+    if ext in {".jpg", ".jpeg"}:
+        return "JPEG"
+    return "IMG"
+
+
 def extract_message(result) -> str:
     """Извлекает текстовое сообщение из результата работы алгоритма.
 
