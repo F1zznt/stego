@@ -72,6 +72,23 @@ def detect_type(file_path: str) -> str:
     raise ValueError("Неподдерживаемый формат файла")
 
 
+def detect_image_format(path) -> str:
+    """Определяет по расширению является ли картинка жпегом.
+
+    Проверяет расширение файла и возвращает его
+
+    Args:
+        path: Путь к файлу. Может быть строкой или объектом pathlib.Path.
+
+    Returns:
+        str: Строка 'jpeg', если расширение файла соответствует формату JPEG.
+    """
+    ext = Path(path).suffix.lower()
+    if ext in {".jpg", ".jpeg"}:
+        return "JPEG"
+    return "IMG"
+
+
 def extract_message(result) -> str:
     """Извлекает текстовое сообщение из результата работы алгоритма.
 
@@ -221,7 +238,7 @@ def check_algorithm(algo: str, ext: str):
         raise ValueError("Неизвестный тип файла")
 
 
-def extract_image(file_path: str, algo: str, seed: int = 42) -> str:
+def extract_image(file_path: str, algo: str) -> str:
     """Извлекает скрытое сообщение из изображения.
 
     Передаёт изображение библиотеке imagestego для выполнения
@@ -230,8 +247,6 @@ def extract_image(file_path: str, algo: str, seed: int = 42) -> str:
     Args:
         file_path (str): Путь к изображению.
         algo (str): Название алгоритма извлечения.
-        seed (int, optional): Начальное значение генератора
-            случайных чисел. По умолчанию 42.
 
     Returns:
         str: Извлечённое текстовое сообщение.
@@ -243,17 +258,23 @@ def extract_image(file_path: str, algo: str, seed: int = 42) -> str:
             с ошибкой.
     """
     name = Path(file_path).name
-    row = run_stego_batch(
-        [{"name": name, "path": file_path}],
-        "./output",
-        method=ALGORITHMS[algo],
-        operation="extract",
-        settings={"seed": seed}
-    )
+    for seed in range(101):
+        try:
+            row = run_stego_batch(
+                [{"name": name, "path": file_path}],
+                "./output",
+                method=ALGORITHMS[algo],
+                operation="extract",
+                settings={"seed": seed}
+            )
+            if row:
+                msg = extract_message(row[0])
+                if msg:
+                    return msg
+        except Exception:
+            continue
 
-    if not row:
-        raise ValueError("Текст не найден")
-    return extract_message(row[0])
+    raise ValueError("Текст не найден")
 
 def destego(algoBox: str | QComboBox, file_path: str, ext: str, seed: int = 42) -> str:
     """Извлекает скрытое сообщение из изображения или WAV-файла.
